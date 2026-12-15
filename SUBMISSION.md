@@ -3,7 +3,7 @@
 ## Links
 
 - GitHub: https://github.com/AmnaAyyaz/DocHub
-- Live product: **Add the Vercel URL after deployment**
+- Live product: https://doc-hub-gamma.vercel.app
 - Walkthrough video: **Add the Loom or YouTube URL in `WALKTHROUGH_URL.txt`**
 
 ## Included
