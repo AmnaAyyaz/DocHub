@@ -120,7 +120,7 @@ begin
   if target.id is null then raise exception 'No DocHub account exists for this email'; end if;
   if target.id = (select owner_id from public.documents where id = p_document_id) then raise exception 'The owner already has access'; end if;
   insert into public.document_collaborators(document_id, user_id, role) values (p_document_id, target.id, p_role)
-  on conflict (document_id, user_id) do update set role = excluded.role;
+  on conflict on constraint document_collaborators_pkey do update set role = excluded.role;
   return query select target.id, target.email, target.display_name, p_role;
 end;
 $$;

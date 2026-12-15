@@ -12,6 +12,8 @@ dist
 \.env.local
 dist-ssr
 *.local
+recordings/*.webm
+recordings/*.mp4
 
 # Editor directories and files
 .vscode/*
