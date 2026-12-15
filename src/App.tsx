@@ -1,0 +1,105 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { ChangeEvent, FormEvent } from 'react'
+import type { Session, User } from '@supabase/supabase-js'
+import type { Editor, JSONContent } from '@tiptap/core'
+import { EditorContent, useEditor } from '@tiptap/react'
+import StarterKit from '@tiptap/starter-kit'
+import Placeholder from '@tiptap/extension-placeholder'
+import { Archive, Bold, Check, ChevronDown, CircleHelp, Clock3, FileText, FolderOpen, Heading1, Heading2, Italic, LayoutGrid, Link2, List, ListOrdered, LoaderCircle, LogOut, Menu, MoreHorizontal, Plus, Search, Send, Settings, Share2, Trash2, Underline as UnderlineIcon, Upload, Users, X } from 'lucide-react'
+import { createDocument, emptyDocumentContent, listCollaborators, listDocuments, shareDocument, updateDocument, type Collaborator, type DocumentRecord } from './lib/documents'
+import { supabase, supabaseConfigError } from './lib/supabase'
+import './App.css'
+
+type SaveState = 'saved' | 'saving' | 'error'
+type AuthMode = 'login' | 'signup'
+
+function App() {
+  const [session, setSession] = useState<Session | null>(null)
+  const [authLoading, setAuthLoading] = useState(true)
+  const [authError, setAuthError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!supabase) return
+    void supabase.auth.getSession().then(({ data }) => { setSession(data.session); setAuthLoading(false) })
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => setSession(nextSession))
+    return () => listener.subscription.unsubscribe()
+  }, [])
+
+  if (supabaseConfigError) return <ConfigurationError message={supabaseConfigError} />
+  if (authLoading) return <LoadingScreen />
+  if (!session) return <AuthScreen error={authError} setError={setAuthError} />
+  return <Workspace user={session.user} onSignOut={() => supabase?.auth.signOut()} />
+}
+
+function ConfigurationError({ message }: { message: string }) {
+  return <div className="auth-shell"><div className="auth-card"><div className="brand-row auth-brand"><div className="brand-mark"><img src="/dochub-icon.png" alt="" /></div><span>DocHub</span></div><h1>Connect DocHub</h1><p>{message}</p><div className="auth-help">Create <code>.env.local</code> from <code>.env.example</code>, then restart Vite.</div></div></div>
+}
+
+function LoadingScreen() { return <div className="auth-shell"><LoaderCircle className="spin" size={26} color="var(--accent)" /></div> }
+
+function AuthScreen({ error, setError }: { error: string | null; setError: (value: string | null) => void }) {
+  const [mode, setMode] = useState<AuthMode>('login')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [name, setName] = useState('')
+  const [pending, setPending] = useState(false)
+  const submit = async (event: FormEvent) => {
+    event.preventDefault(); setError(null)
+    if (!email.includes('@') || password.length < 6) { setError('Use a valid email and a password with at least 6 characters.'); return }
+    if (!supabase) return
+    setPending(true)
+    const result = mode === 'login' ? await supabase.auth.signInWithPassword({ email, password }) : await supabase.auth.signUp({ email, password, options: { data: { display_name: name.trim() } } })
+    setPending(false)
+    if (result.error) setError(result.error.message)
+    else if (mode === 'signup' && !result.data.session) setError('Check your inbox to confirm your email, then sign in.')
+  }
+  return <div className="auth-shell"><div className="auth-card"><div className="brand-row auth-brand"><div className="brand-mark"><img src="/dochub-icon.png" alt="" /></div><span>DocHub</span></div><div className="auth-heading"><p className="eyebrow">Your workspace</p><h1>{mode === 'login' ? 'Welcome back' : 'Create your space'}</h1><p>{mode === 'login' ? 'Sign in to continue writing.' : 'A calm home for your team’s best thinking.'}</p></div><form className="auth-form" onSubmit={submit}>{mode === 'signup' && <label>Name<input value={name} onChange={(event) => setName(event.target.value)} placeholder="Your name" /></label>}<label>Email<input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@company.com" autoComplete="email" /></label><label>Password<input type="password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 6 characters" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} /></label>{error && <div className="form-error">{error}</div>}<button className="primary-button" disabled={pending}>{pending ? <LoaderCircle className="spin" size={16} /> : null}{mode === 'login' ? 'Sign in' : 'Create account'}</button></form><button className="auth-switch" onClick={() => { setMode(mode === 'login' ? 'signup' : 'login'); setError(null) }}>{mode === 'login' ? 'New to DocHub? Create an account' : 'Already have an account? Sign in'}</button></div></div>
+}
+
+function Workspace({ user, onSignOut }: { user: User; onSignOut: () => void }) {
+  const [documents, setDocuments] = useState<DocumentRecord[]>([])
+  const [activeId, setActiveId] = useState<string | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [saveState, setSaveState] = useState<SaveState>('saved')
+  const [activeNav, setActiveNav] = useState('All documents')
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false)
+  const [isShareOpen, setIsShareOpen] = useState(false)
+  const [search, setSearch] = useState('')
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const activeDocument = documents.find((document) => document.id === activeId) ?? null
+
+  const loadDocuments = useCallback(async () => {
+    setLoading(true); setError(null)
+    try { const next = await listDocuments(); setDocuments(next); setActiveId((current) => current && next.some((document) => document.id === current) ? current : next[0]?.id ?? null) } catch (loadError) { setError(getErrorMessage(loadError)) } finally { setLoading(false) }
+  }, [])
+  useEffect(() => { const timer = window.setTimeout(() => { void loadDocuments() }, 0); return () => window.clearTimeout(timer) }, [loadDocuments])
+
+  const saveContent = useCallback(async (content: JSONContent, plainText: string) => {
+    if (!activeId) return
+    setSaveState('saving')
+    try { await updateDocument(activeId, { content, plainText }); setSaveState('saved') } catch { setSaveState('error') }
+  }, [activeId])
+  const editor = useEditor({ extensions: [StarterKit, Placeholder.configure({ placeholder: 'Start writing something meaningful…' })], content: activeDocument?.content ?? emptyDocumentContent, editorProps: { attributes: { class: 'editor-content' } }, onUpdate: ({ editor: current }) => { const json = current.getJSON(); void saveContent(json, current.getText()) } }, [activeId])
+  useEffect(() => { if (editor && !editor.isDestroyed && activeDocument) editor.commands.setContent(activeDocument.content, { emitUpdate: false }) }, [activeDocument, editor])
+
+  const create = async () => { try { const next = await createDocument(user.id); setDocuments((current) => [next, ...current]); setActiveId(next.id); setSaveState('saved') } catch (createError) { setError(getErrorMessage(createError)) } }
+  const rename = async (title: string) => { if (!activeDocument || !title.trim()) return; setDocuments((current) => current.map((document) => document.id === activeDocument.id ? { ...document, title } : document)); setSaveState('saving'); try { await updateDocument(activeDocument.id, { title }); setSaveState('saved') } catch { setSaveState('error') } }
+  const importFile = (event: ChangeEvent<HTMLInputElement>) => { const file = event.target.files?.[0]; if (!file) return; if (file.size > 2_000_000 || !/\.(txt|md)$/i.test(file.name)) { setError('Import a TXT or Markdown file smaller than 2 MB.'); return } const reader = new FileReader(); reader.onload = () => { const text = String(reader.result ?? ''), title = file.name.replace(/\.(txt|md)$/i, '') || 'Imported document', content = parseImportedDocument(text, file.name.toLowerCase().endsWith('.md')); void createDocument(user.id).then(async (next) => { await updateDocument(next.id, { title, content, plainText: text }); setDocuments((current) => [{ ...next, title, content, plain_text: text }, ...current]); setActiveId(next.id); setError(null) }).catch((importError) => setError(getErrorMessage(importError))) }; reader.readAsText(file); event.target.value = '' }
+  const visibleDocuments = documents.filter((document) => `${document.title} ${document.plain_text}`.toLowerCase().includes(search.toLowerCase()))
+
+  return <div className="app-shell"><aside className={`sidebar ${isSidebarOpen ? 'sidebar-open' : ''}`}><div className="brand-row"><div className="brand-mark"><img src="/dochub-icon.png" alt="" /></div><span>DocHub</span><button className="icon-button sidebar-close" aria-label="Close navigation" onClick={() => setIsSidebarOpen(false)}><X size={18} /></button></div><button className="new-document-button" onClick={() => void create()}><Plus size={18} />New document</button><nav className="primary-nav" aria-label="Document navigation">{[{ label: 'All documents', icon: LayoutGrid }, { label: 'Shared with me', icon: Users }, { label: 'Recent', icon: Clock3 }].map(({ label, icon: NavIcon }) => <button key={label} className={activeNav === label ? 'nav-item active' : 'nav-item'} onClick={() => { setActiveNav(label); setIsSidebarOpen(false) }}><NavIcon size={17} />{label}</button>)}</nav><div className="sidebar-section-label">Workspace</div><nav className="secondary-nav"><button className="nav-item"><FolderOpen size={17} />Projects</button><button className="nav-item"><Archive size={17} />Archive</button><button className="nav-item"><Trash2 size={17} />Trash</button></nav><div className="sidebar-footer"><div className="profile-row"><div className="avatar">{getInitials(user.user_metadata?.display_name || user.email || 'U')}</div><span className="profile-name">{user.user_metadata?.display_name || user.email}</span><button className="icon-button" aria-label="Sign out" onClick={onSignOut}><LogOut size={15} /></button></div></div></aside>{isSidebarOpen && <button className="sidebar-scrim" aria-label="Close navigation" onClick={() => setIsSidebarOpen(false)} />}<main className="main-column"><header className="topbar"><button className="icon-button menu-button" aria-label="Open navigation" onClick={() => setIsSidebarOpen(true)}><Menu size={20} /></button><div className="workspace-name"><span className="workspace-dot" />Personal workspace <ChevronDown size={15} /></div><div className="topbar-actions"><button className="icon-button" aria-label="Help"><CircleHelp size={18} /></button><button className="icon-button" aria-label="Settings"><Settings size={18} /></button><div className="top-avatar">{getInitials(user.email || 'U')}</div></div></header><section className="content-area"><div className="page-heading"><div><p className="eyebrow">Your workspace</p><h1>All documents</h1><p className="page-subtitle">A quiet place for your ideas to take shape.</p></div><div className="heading-actions"><label className="search-field"><Search size={17} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search documents" /></label><button className="secondary-button" onClick={() => fileInputRef.current?.click()}><Upload size={16} />Import</button><input ref={fileInputRef} className="visually-hidden" type="file" accept=".txt,.md,text/plain,text/markdown" onChange={importFile} /></div></div>{error && <div className="inline-error"><span>{error}</span><button onClick={() => setError(null)} aria-label="Dismiss error"><X size={15} /></button></div>}<div className="document-section-header"><span>{loading ? 'Loading documents…' : `${visibleDocuments.length} documents`}</span><button className="sort-button">Recently edited <ChevronDown size={14} /></button></div><div className="document-list">{visibleDocuments.map((document) => <button key={document.id} className={`document-row ${document.id === activeId ? 'selected' : ''}`} onClick={() => { setActiveId(document.id); setSaveState('saved') }}><div className="document-icon"><FileText size={19} /></div><div className="document-info"><strong>{document.title}</strong><span>{document.plain_text || 'Start with an idea…'}</span></div><span className="document-updated">{formatDate(document.updated_at)}</span><MoreHorizontal className="row-menu" size={18} /></button>)}</div>{!loading && visibleDocuments.length === 0 && <div className="empty-state"><FileText size={20} /><strong>No documents yet</strong><span>Create your first document to get started.</span><button className="secondary-button" onClick={() => void create()}>Create document</button></div>}{activeDocument && <EditorPanel document={activeDocument} editor={editor} saveState={saveState} onRename={rename} onShare={() => setIsShareOpen(true)} />}</section></main>{isShareOpen && activeDocument && <ShareDialog documentId={activeDocument.id} onClose={() => setIsShareOpen(false)} />}</div>
+}
+
+function EditorPanel({ document, editor, saveState, onRename, onShare }: { document: DocumentRecord; editor: Editor | null; saveState: SaveState; onRename: (title: string) => void; onShare: () => void }) { return <section className="editor-panel"><div className="editor-header"><div className="title-area"><FileText size={18} className="title-file-icon" /><input aria-label="Document title" value={document.title} onChange={(event) => onRename(event.target.value)} /><span className={`save-status ${saveState}`}><span className="status-dot" />{saveState === 'saving' ? 'Saving…' : saveState === 'error' ? 'Save error' : 'Saved'}{saveState === 'saved' && <Check size={13} />}</span></div><div className="editor-actions"><button className="secondary-button" onClick={onShare}><Share2 size={16} />Share</button><button className="icon-button" aria-label="More document actions"><MoreHorizontal size={19} /></button></div></div><EditorToolbar editor={editor} /><div className="editor-canvas"><EditorContent editor={editor} /></div><div className="editor-footer"><span>Last saved {formatDate(document.updated_at)}</span></div></section> }
+
+function EditorToolbar({ editor }: { editor: Editor | null }) { if (!editor) return null; return <div className="editor-toolbar"><div className="toolbar-group"><button className="format-select">Paragraph <ChevronDown size={14} /></button><button className={editor.isActive('heading', { level: 1 }) ? 'tool-button active' : 'tool-button'} aria-label="Heading 1" onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}><Heading1 size={17} /></button><button className={editor.isActive('heading', { level: 2 }) ? 'tool-button active' : 'tool-button'} aria-label="Heading 2" onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}><Heading2 size={17} /></button></div><span className="toolbar-divider" /><div className="toolbar-group"><button className={editor.isActive('bold') ? 'tool-button active' : 'tool-button'} aria-label="Bold" onClick={() => editor.chain().focus().toggleBold().run()}><Bold size={16} /></button><button className={editor.isActive('italic') ? 'tool-button active' : 'tool-button'} aria-label="Italic" onClick={() => editor.chain().focus().toggleItalic().run()}><Italic size={16} /></button><button className={editor.isActive('underline') ? 'tool-button active' : 'tool-button'} aria-label="Underline" onClick={() => editor.chain().focus().toggleUnderline().run()}><UnderlineIcon size={16} /></button><button className="tool-button" aria-label="Add link" onClick={() => { const url = window.prompt('Paste a link'); if (url) editor.chain().focus().setLink({ href: url }).run() }}><Link2 size={16} /></button></div><span className="toolbar-divider" /><div className="toolbar-group"><button className={editor.isActive('bulletList') ? 'tool-button active' : 'tool-button'} aria-label="Bullet list" onClick={() => editor.chain().focus().toggleBulletList().run()}><List size={17} /></button><button className={editor.isActive('orderedList') ? 'tool-button active' : 'tool-button'} aria-label="Numbered list" onClick={() => editor.chain().focus().toggleOrderedList().run()}><ListOrdered size={17} /></button></div></div> }
+
+function ShareDialog({ documentId, onClose }: { documentId: string; onClose: () => void }) { const [email, setEmail] = useState(''); const [role, setRole] = useState<'viewer' | 'editor'>('editor'); const [people, setPeople] = useState<Collaborator[]>([]); const [message, setMessage] = useState(''); const [pending, setPending] = useState(false); useEffect(() => { void listCollaborators(documentId).then(setPeople).catch((error) => setMessage(getErrorMessage(error))) }, [documentId]); const share = async () => { if (!email.includes('@')) { setMessage('Enter a valid email address.'); return } setPending(true); setMessage(''); try { const person = await shareDocument(documentId, email, role); setPeople((current) => [...current.filter((item) => item.user_id !== person.user_id), person]); setEmail(''); setMessage('Access updated successfully.') } catch (error) { setMessage(getErrorMessage(error)) } finally { setPending(false) } }; return <div className="dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}><div className="share-dialog" role="dialog" aria-modal="true" aria-labelledby="share-title"><div className="dialog-heading"><div><p className="eyebrow">Collaborate</p><h2 id="share-title">Share this document</h2></div><button className="icon-button" aria-label="Close dialog" onClick={onClose}><X size={19} /></button></div><p className="dialog-description">Invite someone to read or contribute to this document.</p><div className="share-form"><label>Email address<input autoFocus type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@company.com" /></label><label>Permission<select value={role} onChange={(event) => setRole(event.target.value as 'viewer' | 'editor')}><option value="editor">Editor</option><option value="viewer">Viewer</option></select></label><button className="primary-button" onClick={() => void share()} disabled={pending}>{pending ? <LoaderCircle className="spin" size={16} /> : <Send size={16} />}Send invite</button></div>{message && <p className={`share-message ${message.includes('valid') || message.includes('No ') ? 'error' : ''}`}>{message}</p>}<div className="collaborator-heading"><span>People with access</span><span>{people.length} people</span></div>{people.map((person) => <div className="collaborator" key={person.user_id}><div className="avatar violet">{getInitials(person.display_name || person.email)}</div><div><strong>{person.display_name || person.email}</strong><span>{person.email}</span></div><span className="permission-label">{person.role}</span></div>)}</div></div> }
+
+function getInitials(value: string) { return value.split(/\s|@/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join('') }
+function formatDate(value: string) { const date = new Date(value); return Number.isNaN(date.getTime()) ? 'recently' : date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) }
+function getErrorMessage(error: unknown) { if (error instanceof Error) return error.message; if (typeof error === 'object' && error !== null && 'message' in error && typeof error.message === 'string') return error.message; return 'Something went wrong. Please try again.' }
+function parseImportedDocument(text: string, markdown: boolean): JSONContent { const lines = text.split(/\r?\n/); const blocks: JSONContent[] = []; for (let index = 0; index < lines.length; index += 1) { const line = lines[index]?.trim() ?? ''; if (!line) continue; const heading = markdown ? line.match(/^(#{1,3})\s+(.+)$/) : null; if (heading) { blocks.push({ type: 'heading', attrs: { level: heading[1].length }, content: [{ type: 'text', text: heading[2] }] }); continue } if (markdown && /^[-*]\s+/.test(line)) { const items: JSONContent[] = []; while (index < lines.length && /^[-*]\s+/.test(lines[index]?.trim() ?? '')) { items.push({ type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text: (lines[index]?.trim() ?? '').replace(/^[-*]\s+/, '') }] }] }); index += 1 } index -= 1; blocks.push({ type: 'bulletList', content: items }); continue } if (markdown && /^\d+\.\s+/.test(line)) { const items: JSONContent[] = []; while (index < lines.length && /^\d+\.\s+/.test(lines[index]?.trim() ?? '')) { items.push({ type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text: (lines[index]?.trim() ?? '').replace(/^\d+\.\s+/, '') }] }] }); index += 1 } index -= 1; blocks.push({ type: 'orderedList', content: items }); continue } blocks.push({ type: 'paragraph', content: [{ type: 'text', text: line }] }) } return { type: 'doc', content: blocks.length ? blocks : [{ type: 'paragraph' }] } }
+
+export default App

@@ -1,0 +1,225 @@
+# DocHub — Design System & UI/UX Guidelines
+
+## 1. Design Vision
+
+Build DocHub as a premium, modern document collaboration platform.
+
+The visual experience should communicate:
+- Clarity and simplicity
+- Professionalism and trust
+- Productivity without visual clutter
+- A refined, thoughtfully designed SaaS product
+- Consistency across every screen and interaction
+
+The result should feel like a real, production-quality software product, not a hackathon prototype or generic AI-generated dashboard.
+
+Take inspiration from the usability of Google Docs, the visual refinement of Linear, and the simplicity of modern productivity applications. Do not directly copy their interfaces.
+
+## 2. Core Design Principles
+
+### Intentional Design
+- Every element must have a clear purpose.
+- Avoid unnecessary UI elements and decorative components.
+- Prioritize content and the user's primary task.
+- Use whitespace deliberately.
+- Maintain a clear visual hierarchy.
+
+### Minimalism
+- Avoid excessive cards, borders, shadows and containers.
+- Do not wrap every section in a separate card.
+- Avoid oversized headings and unnecessary descriptions.
+- Keep navigation compact and functional.
+- Prefer clean surfaces and subtle separators.
+
+### Consistency
+- Establish a consistent spacing scale.
+- Use a defined typography system.
+- Maintain consistent button sizes, border radii and input styles.
+- Reuse design tokens and shared components.
+- Keep visual patterns consistent across all screens.
+
+### Responsive Design
+- Desktop experience is the primary focus.
+- Support tablet and mobile layouts.
+- Avoid horizontal overflow.
+- Ensure the editor remains usable on smaller screens.
+
+## 3. Visual Direction
+
+Choose an elegant, restrained color palette.
+
+Suggested direction:
+- Warm off-white or neutral background.
+- White or subtly tinted workspace surfaces.
+- Deep charcoal for primary text.
+- Muted grey for secondary information.
+- One distinctive accent color for primary actions and active states.
+
+Do not assume DocHub must use CyberGen's blue theme.
+
+Avoid:
+- Excessive gradients.
+- Neon colors.
+- Strong blue-tinted backgrounds everywhere.
+- Excessive glassmorphism.
+- Heavy shadows.
+- Low-contrast text.
+- Random accent colors.
+
+Use color to communicate hierarchy, interaction and status—not as decoration.
+
+## 4. Typography
+
+Use a modern, readable sans-serif font.
+
+Typography should have:
+- Clear heading hierarchy.
+- Comfortable reading sizes.
+- Appropriate line heights.
+- Consistent font weights.
+- Excellent readability inside the document editor.
+
+Avoid excessive font sizes, inconsistent typography and unnecessary uppercase labels.
+
+## 5. Application Layout
+
+### A. Main Workspace
+
+Create a professional document workspace.
+
+Recommended structure:
+
+- Compact left sidebar for navigation.
+- Top navigation/header for workspace identity and user actions.
+- Main content area for documents.
+- Clear distinction between owned and shared documents.
+
+Navigation may include:
+- My Documents
+- Shared with Me
+- Recent
+- Favorites
+- Trash
+
+Document listings should be clean, scannable and informative.
+
+Do not turn the workspace into a wall of cards.
+
+### B. Document Editor
+
+The editor is the most important screen.
+
+It should feel focused and distraction-free.
+
+Include:
+- Document title with inline rename.
+- Save status: Saving, Saved, or Error.
+- Sharing action.
+- Formatting toolbar.
+- Large, readable document canvas.
+- Comfortable content width.
+- Proper paragraph spacing.
+- Clear heading hierarchy.
+
+The editor canvas should resemble a beautifully typeset document, not a conventional form or dashboard panel.
+
+Formatting controls should be compact, intuitive and visually consistent.
+
+### C. Sharing Experience
+
+Design a clean sharing dialog.
+
+Include:
+- User email input.
+- Viewer and Editor permissions.
+- Current collaborators.
+- Clear permission indicators.
+- Helpful validation and error messages.
+
+Avoid complicated permission interfaces.
+
+### D. Empty, Loading and Error States
+
+Design intentional states for:
+- No documents.
+- No shared documents.
+- Loading documents.
+- Saving in progress.
+- Save failure.
+- Import failure.
+- Invalid input.
+- Successful sharing.
+
+Empty states should be useful and minimal, with one clear primary action.
+
+## 6. Interaction Design
+
+Interactions should feel responsive and predictable.
+
+Implement:
+- Subtle hover states.
+- Clear focus states.
+- Smooth but restrained transitions.
+- Immediate feedback for user actions.
+- Inline document renaming.
+- Accessible dialogs and dropdowns.
+- Clear success and error notifications.
+- Visible autosave feedback.
+
+Avoid excessive animations, unnecessary transitions and distracting effects.
+
+## 7. Component Standards
+
+Build reusable components for:
+- Buttons
+- Inputs
+- Dialogs
+- Dropdowns
+- Tooltips
+- Document rows
+- Navigation
+- Formatting toolbar
+- Status indicators
+- Empty states
+- Notifications
+
+Use consistent variants and design tokens.
+
+Avoid duplicating styling across components.
+
+## 8. Quality Standards
+
+Follow these guidelines throughout implementation:
+
+- No generic AI-generated dashboard aesthetics.
+- No unnecessary gradients or decorative blobs.
+- No excessive cards or repetitive containers.
+- No arbitrary spacing or inconsistent typography.
+- No unnecessary icons.
+- No visual clutter.
+- No oversized landing-page sections that distract from the actual product.
+- No sacrificing usability for visual effects.
+
+Prioritize polished details, hierarchy, alignment, spacing and usability.
+
+## 9. Implementation Workflow
+
+Before implementing a screen:
+
+1. Understand its purpose and user workflow.
+2. Identify the primary action.
+3. Establish its visual hierarchy.
+4. Reuse existing design tokens and components.
+5. Implement responsive behavior.
+6. Review the screen at desktop and mobile sizes.
+7. Refine spacing, alignment, typography and interaction states.
+
+Use available frontend-design, ui-ux-pro-max, impeccable and taste skill references if present in the project or environment. Do not assume they are installed; inspect first.
+
+## 10. Final Design Goal
+
+DocHub should feel like a carefully crafted, premium SaaS product.
+
+A user should be able to open the application, immediately understand where their documents are, create a document, edit it comfortably and share it without friction.
+
+**The guiding principle: Less visual noise. More clarity. Better product experience.**
